@@ -17,6 +17,7 @@ infra/              CloudFormation templates
 scripts/            Deployment scripts
 tests/              Pytest suite
 checkpoints/        Trained model weights (gitignored)
+assets/             Images used in the notebook and docs
 data/flowers/       Training dataset (gitignored)
 ```
 
@@ -157,11 +158,15 @@ A single command deploys the entire stack:
 ```
 
 This will:
-1. Deploy/update the CloudFormation stack (ECR, IAM, Lambda, Function URL)
-2. Build the Docker image (with your model checkpoint baked in)
-3. Push the image to ECR
-4. Update the Lambda function to use the new image
+1. Deploy/update the CloudFormation stack — on a first deploy only the ECR repository, since the function cannot exist before its image does
+2. Authenticate Docker with ECR
+3. Build the Docker image (with your model checkpoint baked in) and push it to ECR
+4. Deploy the stack again with the function enabled (IAM, Lambda, Function URL) on the new image
 5. Print the live Function URL
+
+Set `DEV_DISTRIBUTION_ID` / `PROD_DISTRIBUTION_ID` in the environment to grant those
+CloudFront distributions permission to invoke the Function URL; left unset, the
+stack keeps whatever it already holds.
 
 ### Customisation
 
@@ -171,8 +176,9 @@ Edit the CloudFormation parameters in `scripts/deploy-backend.sh` or override th
 |-----------|---------|-------------|
 | `AppName` | `florasense` | Resource naming prefix |
 | `ImageTag` | `latest` | Docker image tag |
-| `MemorySize` | `2048` | Lambda memory in MB (512, 1024, 2048, 3072) |
+| `MemorySize` | `3008` | Lambda memory in MB (512, 1024, 2048, 3008). It also sets the CPU share: at 2048 the cold start did not fit in Lambda's init budget |
 | `Timeout` | `60` | Lambda timeout in seconds |
+| `MaxConcurrency` | `5` | Reserved concurrency for the function — the ceiling on parallel invocations, and so on spend |
 | `Arch` | `efficientnet_b0` | Model architecture to load |
 | `DeployFunction` | `true` | Set to `false` to create only the ECR repository. `scripts/deploy-backend.sh` manages this automatically |
 | `DevDistributionId` | *(empty)* | CloudFront distribution allowed to invoke the Function URL (dev) |
@@ -184,7 +190,7 @@ Deploy a different architecture by setting `ARCH` in the environment:
 ARCH=vgg16 ./scripts/deploy-backend.sh
 ```
 
-> **Note:** VGG16 is memory-intensive. If you experience out-of-memory errors, increase `MemorySize` to `3072`.
+> **Note:** VGG16 is memory-intensive. `MemorySize` already defaults to its maximum of `3008`; do not lower it when deploying VGG16.
 
 ### Tear Down
 
