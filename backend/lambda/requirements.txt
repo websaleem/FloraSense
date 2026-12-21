@@ -19,7 +19,10 @@ torchvision==0.29.1
 
 # Pillow does the image decoding; python-multipart is what lets FastAPI accept
 # the upload at all, though nothing imports it directly.
-Pillow==12.3.0
+# Pillow decodes images uploaded by anyone on the internet, so it is the one
+# pin that must track security releases: 12.3.0 had ~40 published CVEs, all
+# fixed in 13.0.0 (cp312 manylinux_2_28_x86_64 wheel available).
+Pillow==13.0.0
 python-multipart==0.0.32
 
 fastapi==0.142.2
