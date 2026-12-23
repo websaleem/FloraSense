@@ -217,6 +217,32 @@ class TestLambdaInitStaysCheap:
 
         assert calls == [1], f"load retried {len(calls)} times"
 
+    def test_a_failed_load_is_retried_on_the_next_request(
+        self, monkeypatch, tiny_model, cat_to_name_file
+    ):
+        """A load that raises (a truncated read, a memory blip) is not the same
+        as a missing checkpoint. Marking the load as attempted before it ran
+        left the container answering 503 for the rest of its life."""
+        calls = []
+
+        def flaky(*a, **k):
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("transient read error")
+            return tiny_model
+
+        monkeypatch.setattr(lambda_handler, "load_checkpoint", flaky)
+        monkeypatch.setattr(lambda_handler, "resolve_checkpoint_path", lambda *a, **k: None)
+        monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "florasense-api")
+
+        with TestClient(lambda_handler.app) as c:
+            first = c.post("/predict?top_k=1", files={"file": ("f.jpg", image_bytes(), "image/jpeg")})
+            assert first.status_code == 503
+            second = c.post("/predict?top_k=1", files={"file": ("f.jpg", image_bytes(), "image/jpeg")})
+            assert second.status_code == 200
+
+        assert calls == [1, 1]
+
     def test_the_model_survives_a_second_lifespan_run(
         self, monkeypatch, tiny_model, cat_to_name_file
     ):

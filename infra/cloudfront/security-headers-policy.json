@@ -11,6 +11,6 @@
     "FrameOptions": { "Override": true, "FrameOption": "DENY" },
     "ContentTypeOptions": { "Override": true },
     "ReferrerPolicy": { "Override": true, "ReferrerPolicy": "strict-origin-when-cross-origin" },
-    "XSSProtection": { "Override": true, "Protection": true, "ModeBlock": true }
+    "XSSProtection": { "Override": true, "Protection": false }
   }
 }

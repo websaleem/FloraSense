@@ -55,7 +55,23 @@ def _load_model_once():
 
     if _load_attempted:
         return
+
+    try:
+        _load_model_attempt()
+    except Exception as e:
+        # Leave _load_attempted False so the next request retries. Marking it
+        # before the load meant one transient failure (a truncated read, an
+        # out-of-memory blip) left the container answering 503 "train a model
+        # first" for the rest of its life, which is wrong on both counts.
+        _model = None
+        print(f"Error loading model for '{_arch}': {e}")
+        return
     _load_attempted = True
+
+
+def _load_model_attempt():
+    """One attempt at loading the category map and checkpoint. May raise."""
+    global _model, _cat_to_name, _device, _arch
 
     _arch = os.environ.get("ARCH", "efficientnet_b0")
     _device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -129,8 +145,12 @@ app = FastAPI(
 # Configure CORS securely from environment or default domains
 allowed_origins_env = os.environ.get(
     "ALLOWED_ORIGINS",
-    "https://florasense.websaleem.com,https://dev.florasense.websaleem.com,https://websaleem.com,http://localhost:8000"
+    "https://florasense.websaleem.com,https://dev.florasense.websaleem.com,https://websaleem.com"
 )
+# Local development (uvicorn lambda_handler:app) serves the page from the same
+# origin, so it never needs CORS. Allowing http://localhost:8000 in the deployed
+# default let any page on a visitor's own localhost read API responses; set
+# ALLOWED_ORIGINS explicitly if a separate local frontend ever needs it.
 allowed_origins = [o.strip() for o in allowed_origins_env.split(",") if o.strip()]
 
 app.add_middleware(
