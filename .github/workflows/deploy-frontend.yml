@@ -21,14 +21,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@v4
 
       # OIDC rather than a stored access key: GitHub presents a short-lived
       # token, AWS exchanges it for credentials that expire with the job, so
       # there is no long-lived secret to leak or rotate. The role is shared by
       # every websaleem project and reaches the site buckets only.
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
           role-session-name: florasense-deploy-${{ github.run_id }}
@@ -63,12 +63,8 @@ jobs:
           # index.html is served no-cache so a redeploy is visible immediately.
           # The page is tiny and the expensive work (inference) is never cached,
           # so there is nothing to gain from caching the shell at the edge.
-          # Only *.html, matching scripts/deploy-web.sh: the content type below
-          # is forced for every uploaded file, so anything else added to
-          # website/ (CSS, an image) would otherwise be served as text/html.
           SYNC_OUTPUT=$(aws s3 sync website/ s3://$BUCKET/ \
             --delete \
-            --exclude "*" --include "*.html" \
             --cache-control "no-cache, must-revalidate" \
             --content-type "text/html; charset=utf-8" | tee /dev/stderr)
 
