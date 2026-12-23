@@ -2,7 +2,7 @@
 #
 # Attach AWS's managed security-headers policy to the FloraSense distributions.
 #
-#   ./infra/cloudfront/apply-security-headers.sh
+#   POLICY_ID=... PROD_DISTRIBUTION_ID=... DEV_DISTRIBUTION_ID=... ./infra/cloudfront/apply-security-headers.sh
 #
 # WHY. The site ships a CSP in a <meta> tag, but sent no security response
 # headers at all: no Strict-Transport-Security, no X-Content-Type-Options, no
@@ -29,16 +29,26 @@
 # rather than in the template.
 set -euo pipefail
 
-# florasense-security-headers. Recreate with:
+# The ids come from the environment, never from this file: distribution ids are
+# scrub targets in expressions.txt (see README), and the policy id goes with
+# them.
+#
+#   POLICY_ID=<id> PROD_DISTRIBUTION_ID=<id> DEV_DISTRIBUTION_ID=<id> \
+#     ./infra/cloudfront/apply-security-headers.sh
+#
+# POLICY_ID is florasense-security-headers. Recreate it with:
 #   aws cloudfront create-response-headers-policy \
 #     --response-headers-policy-config file://infra/cloudfront/security-headers-policy.json
-POLICY_ID="ee0459f4-3edc-41c6-b91b-4fc2b5f3194a"
-PROD="E2J826Z4CU0GAI"
-DEV="E2KS7KR6VDA6ZP"
+: "${POLICY_ID:?set POLICY_ID to the florasense-security-headers policy id}"
+: "${PROD_DISTRIBUTION_ID:?set PROD_DISTRIBUTION_ID}"
+: "${DEV_DISTRIBUTION_ID:?set DEV_DISTRIBUTION_ID}"
 
-for ID in "$PROD" "$DEV"; do
+# One temp dir for the whole run. A trap set inside the loop replaced the
+# previous one, so every directory but the last was left behind.
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+
+for ID in "$PROD_DISTRIBUTION_ID" "$DEV_DISTRIBUTION_ID"; do
   echo "== $ID"
-  TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
   aws cloudfront get-distribution-config --id "$ID" > "$TMP/dist.json"
   ETAG="$(python3 -c "import json;print(json.load(open('$TMP/dist.json'))['ETag'])")"
 
