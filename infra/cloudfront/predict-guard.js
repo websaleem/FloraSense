@@ -38,8 +38,7 @@
 //     --function-code fileb://infra/cloudfront/predict-guard.js
 //   aws cloudfront publish-function --name florasense-predict-guard --if-match <etag>
 //
-// then, for each of the prod and dev distributions (ids are scrub targets in
-// expressions.txt, so they are not written here), add to the
+// then, for each of E2J826Z4CU0GAI (prod) and E2KS7KR6VDA6ZP (dev), add to the
 // /predict* cache behaviour:
 //
 //   "FunctionAssociations": {"Quantity": 1, "Items": [
